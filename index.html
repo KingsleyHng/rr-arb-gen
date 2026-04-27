@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RR-ARB · Round Robin Arbiter Generator</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- Prism for syntax highlighting -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet"/>
+
+<style>
+:root {
+  --bg-0: #0a0e10;
+  --bg-1: #11161a;
+  --bg-2: #161d22;
+  --grid: #1a2329;
+  --line: #233038;
+  --ink: #d8e6e0;
+  --ink-dim: #7a8c87;
+  --ink-faint: #4a5a56;
+  --accent: #5dffb1;        /* phosphor green */
+  --accent-dim: #3aa874;
+  --accent-warm: #ffb454;   /* amber */
+  --danger: #ff6b6b;
+  --rule: 1px solid var(--line);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: var(--bg-0);
+  color: var(--ink);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Subtle grid background — engineering blueprint feel */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  opacity: 0.4;
+  pointer-events: none;
+  z-index: 0;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+}
+
+/* Phosphor scanline glow */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at top left, rgba(93, 255, 177, 0.06), transparent 50%),
+    radial-gradient(ellipse at bottom right, rgba(255, 180, 84, 0.04), transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+main {
+  position: relative;
+  z-index: 1;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 32px;
+}
+
+/* ---------- HEADER ---------- */
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  border-bottom: var(--rule);
+  padding-bottom: 24px;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.brand .logo {
+  font-family: 'Fraunces', serif;
+  font-weight: 900;
+  font-size: 48px;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.brand .logo span {
+  color: var(--accent);
+  font-style: italic;
+}
+
+.brand .tag {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--ink-dim);
+  border-left: var(--rule);
+  padding-left: 16px;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 6px;
+}
+
+.meta {
+  font-size: 11px;
+  color: var(--ink-dim);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: right;
+  line-height: 1.8;
+}
+
+.meta .blink {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  border-radius: 50%;
+  margin-right: 8px;
+  animation: blink 1.6s ease-in-out infinite;
+  box-shadow: 0 0 8px var(--accent);
+}
+
+@keyframes blink {
+  0%, 60% { opacity: 1; }
+  80%, 100% { opacity: 0.2; }
+}
+
+/* ---------- LAYOUT ---------- */
+.workspace {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .workspace { grid-template-columns: 1fr; }
+}
+
+/* ---------- PANELS ---------- */
+.panel {
+  background: var(--bg-1);
+  border: var(--rule);
+  position: relative;
+}
+
+.panel::before {
+  content: '';
+  position: absolute;
+  top: -1px; left: -1px;
+  width: 12px; height: 12px;
+  border-top: 2px solid var(--accent);
+  border-left: 2px solid var(--accent);
+}
+.panel::after {
+  content: '';
+  position: absolute;
+  bottom: -1px; right: -1px;
+  width: 12px; height: 12px;
+  border-bottom: 2px solid var(--accent);
+  border-right: 2px solid var(--accent);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: var(--rule);
+  background: var(--bg-2);
+}
+
+.panel-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--ink-dim);
+}
+
+.panel-title .num {
+  color: var(--accent);
+  margin-right: 8px;
+}
+
+.panel-body {
+  padding: 20px;
+}
+
+/* ---------- CONTROLS ---------- */
+.control {
+  margin-bottom: 22px;
+}
+
+.control:last-child { margin-bottom: 0; }
+
+.control label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--ink-dim);
+  margin-bottom: 8px;
+}
+
+.control label .value {
+  color: var(--accent);
+  font-weight: 500;
+  font-size: 13px;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  width: 100%;
+  background: var(--bg-0);
+  border: var(--rule);
+  color: var(--ink);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  padding: 10px 12px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 12px rgba(93, 255, 177, 0.15);
+}
+
+input[type="range"] {
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: var(--line);
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px; height: 18px;
+  background: var(--accent);
+  cursor: pointer;
+  border-radius: 0;
+  box-shadow: 0 0 12px rgba(93, 255, 177, 0.4);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 18px; height: 18px;
+  background: var(--accent);
+  cursor: pointer;
+  border-radius: 0;
+  border: none;
+  box-shadow: 0 0 12px rgba(93, 255, 177, 0.4);
+}
+
+.range-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--ink-faint);
+  margin-top: 6px;
+  letter-spacing: 0.15em;
+}
+
+/* Toggle group */
+.toggle-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border: var(--rule);
+}
+
+.toggle-group input[type="radio"] { display: none; }
+
+.toggle-group label {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center;
+  padding: 10px;
+  cursor: pointer;
+  background: var(--bg-0);
+  font-size: 11px !important;
+  letter-spacing: 0.15em !important;
+  color: var(--ink-dim) !important;
+  margin: 0 !important;
+  text-align: center;
+  transition: all 0.15s;
+  border-right: var(--rule);
+}
+
+.toggle-group label:last-of-type { border-right: none; }
+
+.toggle-group input[type="radio"]:checked + label {
+  background: var(--accent);
+  color: var(--bg-0) !important;
+  font-weight: 700;
+}
+
+/* Checkbox row */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  cursor: pointer;
+  user-select: none;
+}
+
+.check-row input { display: none; }
+
+.check-row .box {
+  width: 16px; height: 16px;
+  border: 1px solid var(--ink-dim);
+  position: relative;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.check-row input:checked + .box {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.check-row input:checked + .box::after {
+  content: '';
+  position: absolute;
+  left: 4px; top: 0px;
+  width: 5px; height: 10px;
+  border: solid var(--bg-0);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.check-row .label {
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.check-row .label small {
+  display: block;
+  color: var(--ink-faint);
+  font-size: 10px;
+  margin-top: 2px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* ---------- DIAGRAM ---------- */
+.diagram-wrap {
+  padding: 24px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0, transparent 23px, rgba(35, 48, 56, 0.5) 23px, rgba(35, 48, 56, 0.5) 24px),
+    repeating-linear-gradient(90deg, transparent 0, transparent 23px, rgba(35, 48, 56, 0.5) 23px, rgba(35, 48, 56, 0.5) 24px),
+    var(--bg-1);
+  border-bottom: var(--rule);
+}
+
+.diagram-wrap svg {
+  width: 100%;
+  height: auto;
+  max-height: 280px;
+}
+
+/* ---------- OUTPUT ---------- */
+.output-tabs {
+  display: flex;
+  border-bottom: var(--rule);
+  background: var(--bg-2);
+}
+
+.tab {
+  padding: 14px 20px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--ink-dim);
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-right: var(--rule);
+  font-family: inherit;
+  position: relative;
+  transition: color 0.15s;
+}
+
+.tab:hover { color: var(--ink); }
+
+.tab.active {
+  color: var(--accent);
+  background: var(--bg-1);
+}
+
+.tab.active::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.tab-num {
+  color: var(--ink-faint);
+  margin-right: 6px;
+}
+
+.tab.active .tab-num { color: var(--accent-dim); }
+
+.code-toolbar {
+  display: flex;
+  gap: 8px;
+  padding: 12px 20px;
+  background: var(--bg-2);
+  border-bottom: var(--rule);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.file-info {
+  font-size: 11px;
+  color: var(--ink-dim);
+  letter-spacing: 0.1em;
+}
+
+.file-info .filename {
+  color: var(--accent);
+}
+
+.btn-group { display: flex; gap: 8px; }
+
+.btn {
+  background: transparent;
+  border: var(--rule);
+  color: var(--ink-dim);
+  padding: 6px 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(93, 255, 177, 0.06);
+}
+
+.btn.primary {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(93, 255, 177, 0.05);
+}
+
+.btn.primary:hover {
+  background: var(--accent);
+  color: var(--bg-0);
+  box-shadow: 0 0 12px rgba(93, 255, 177, 0.3);
+}
+
+.btn .copied {
+  color: var(--accent);
+}
+
+pre {
+  margin: 0 !important;
+  background: var(--bg-1) !important;
+  padding: 24px !important;
+  max-height: 70vh;
+  overflow: auto;
+  font-size: 12.5px !important;
+  line-height: 1.7 !important;
+  border-radius: 0 !important;
+}
+
+pre code {
+  font-family: 'JetBrains Mono', monospace !important;
+  background: transparent !important;
+}
+
+/* Scrollbar */
+pre::-webkit-scrollbar { width: 8px; height: 8px; }
+pre::-webkit-scrollbar-track { background: var(--bg-1); }
+pre::-webkit-scrollbar-thumb { background: var(--line); }
+pre::-webkit-scrollbar-thumb:hover { background: var(--ink-faint); }
+
+/* ---------- STATUS BAR ---------- */
+.status-bar {
+  margin-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  border-top: var(--rule);
+  padding-top: 16px;
+  font-size: 16px;
+  color: var(--ink-faint);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.status-bar a {
+  color: var(--ink-dim);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--ink-faint);
+  transition: color 0.15s;
+}
+
+.status-bar a:hover { color: var(--accent); }
+
+.status-bar .group { display: flex; gap: 24px; }
+
+/* ASCII art divider */
+.ascii-divider {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--ink-faint);
+  font-size: 10px;
+  white-space: pre;
+  margin: 6px 0;
+  user-select: none;
+}
+
+/* Hide tab content not active */
+.code-pane { display: none; }
+.code-pane.active { display: block; }
+
+/* Subtle hover glow on panels */
+.panel:hover::before, .panel:hover::after {
+  border-color: var(--accent-warm);
+  transition: border-color 0.3s;
+}
+</style>
+</head>
+<body>
+
+<main>
+  <header>
+    <div class="brand">
+      <div>
+        <div class="logo">RR-ARB<span>/</span></div>
+        <div class="ascii-divider">╶─────────────╴</div>
+      </div>
+      <div class="tag">Synthesizable<br/>SystemVerilog Generator</div>
+    </div>
+    <div class="meta">
+      <div><span class="blink"></span>System Online</div>
+      <div>Round Robin · Fixed-Priority Rotating</div>
+      <div>Spec Rev. 1.0</div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- ============================================ -->
+    <!--             LEFT: PARAMETER PANEL            -->
+    <!-- ============================================ -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><span class="num">01</span>Parameters</div>
+        <div class="panel-title" style="color: var(--accent-dim);">SPEC</div>
+      </div>
+
+      <div class="panel-body">
+        <!-- N requesters -->
+        <div class="control">
+          <label>
+            Requesters · N
+            <span class="value" id="n-display">4</span>
+          </label>
+          <input type="range" id="n-slider" min="2" max="16" value="4" step="1" />
+          <div class="range-meta">
+            <span>02</span><span>16</span>
+          </div>
+        </div>
+
+        <!-- Module name -->
+        <div class="control">
+          <label>Module Name</label>
+          <input type="text" id="module-name" value="round_robin_arbiter" />
+        </div>
+
+        <!-- Reset polarity -->
+        <div class="control">
+          <label>Reset Polarity</label>
+          <div class="toggle-group">
+            <input type="radio" id="rst-low" name="rst-pol" value="low" checked />
+            <label for="rst-low">Active-Low</label>
+            <input type="radio" id="rst-high" name="rst-pol" value="high" />
+            <label for="rst-high">Active-High</label>
+          </div>
+        </div>
+
+        <!-- Reset type -->
+        <div class="control">
+          <label>Reset Type</label>
+          <div class="toggle-group">
+            <input type="radio" id="rst-async" name="rst-type" value="async" checked />
+            <label for="rst-async">Async</label>
+            <input type="radio" id="rst-sync" name="rst-type" value="sync" />
+            <label for="rst-sync">Sync</label>
+          </div>
+        </div>
+
+        <!-- Optional features -->
+        <div class="control">
+          <label>Optional Features</label>
+          <label class="check-row">
+            <input type="checkbox" id="opt-assert" checked />
+            <span class="box"></span>
+            <span class="label">SVA Assertions
+              <small>One-hot · Liveness · Validity</small>
+            </span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="opt-tb" checked />
+            <span class="box"></span>
+            <span class="label">Testbench
+              <small>Self-checking with summary</small>
+            </span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="opt-comments" checked />
+            <span class="box"></span>
+            <span class="label">Detailed Comments
+              <small>Explanatory inline notes</small>
+            </span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================ -->
+    <!--           RIGHT: DIAGRAM + OUTPUT            -->
+    <!-- ============================================ -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><span class="num">02</span>Generated Output</div>
+        <div class="panel-title" id="line-count" style="color: var(--accent-dim);">— LINES</div>
+      </div>
+
+      <!-- Block diagram -->
+      <div class="diagram-wrap">
+        <svg id="block-diagram" viewBox="0 0 700 240" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+
+      <!-- Tabs -->
+      <div class="output-tabs">
+        <button class="tab active" data-tab="dut">
+          <span class="tab-num">01</span>DUT.sv
+        </button>
+        <button class="tab" data-tab="tb" id="tab-tb">
+          <span class="tab-num">02</span>Testbench.sv
+        </button>
+        <button class="tab" data-tab="readme">
+          <span class="tab-num">03</span>README.md
+        </button>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="code-toolbar">
+        <div class="file-info">
+          <span class="filename" id="filename">round_robin_arbiter.sv</span> ·
+          <span id="bytecount">0 B</span>
+        </div>
+        <div class="btn-group">
+          <button class="btn" id="copy-btn">Copy</button>
+          <button class="btn primary" id="dl-btn">Download</button>
+          <button class="btn primary" id="dl-all-btn">Download All</button>
+        </div>
+      </div>
+
+      <!-- Code panes -->
+      <div class="code-pane active" data-pane="dut">
+        <pre><code class="language-systemverilog" id="code-dut"></code></pre>
+      </div>
+      <div class="code-pane" data-pane="tb">
+        <pre><code class="language-systemverilog" id="code-tb"></code></pre>
+      </div>
+      <div class="code-pane" data-pane="readme">
+        <pre><code class="language-markdown" id="code-readme"></code></pre>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============================================ -->
+  <!--                  STATUS BAR                  -->
+  <!-- ============================================ -->
+  <div class="status-bar">
+    <div class="group">
+      <span>// H'NG KEAN TEONG · hardware design</span>
+      <span id="status-build">BUILD OK</span>
+    </div>
+    <div class="group">
+      <a href="#" id="github-link">github</a>
+      <span>SystemVerilog · IEEE 1800-2017</span>
+    </div>
+  </div>
+</main>
+
+<!-- Prism JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-verilog.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-systemverilog.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markdown.min.js"></script>
+
+<script>
+// ============================================================
+//                    CODE GENERATORS
+// ============================================================
+
+function generateDUT(opts) {
+  const { N, moduleName, rstPol, rstType, withAssert, withComments } = opts;
+  const rstSig = rstPol === 'low' ? 'rst_n' : 'rst';
+  const rstActive = rstPol === 'low' ? '!rst_n' : 'rst';
+  const rstInactive = rstPol === 'low' ? 'rst_n' : '!rst';
+  const sensList = rstType === 'async'
+    ? `posedge clk or ${rstPol === 'low' ? 'negedge rst_n' : 'posedge rst'}`
+    : `posedge clk`;
+
+  const c = (txt) => withComments ? txt : '';
+
+  let s = '';
+  s += `// =============================================================\n`;
+  s += `//  ${moduleName}.sv\n`;
+  s += `//  Round-robin arbiter — N=${N} requesters\n`;
+  s += `//  Reset: ${rstType.toUpperCase()}, active-${rstPol === 'low' ? 'LOW' : 'HIGH'}\n`;
+  s += `//  Auto-generated by RR-ARB Generator\n`;
+  s += `// =============================================================\n\n`;
+
+  s += `module ${moduleName} #(\n`;
+  s += `    parameter int N = ${N}\n`;
+  s += `) (\n`;
+  s += `    input  logic           clk,\n`;
+  s += `    input  logic           ${rstSig},\n`;
+  s += `    input  logic [N-1:0]   req,\n`;
+  s += `    output logic [N-1:0]   grant\n`;
+  s += `);\n\n`;
+
+  s += c(`    // ---------- Internal state ----------\n`);
+  s += `    logic [$clog2(N)-1:0] ptr;\n\n`;
+
+  s += c(`    // ---------- Combinational signals ----------\n`);
+  s += `    logic [2*N-1:0] doubled;\n`;
+  s += `    logic [2*N-1:0] shifted;\n`;
+  s += `    logic [N-1:0]   masked_req;\n`;
+  s += `    logic [N-1:0]   grant_pre;\n`;
+  s += `    logic [N-1:0]   grant_comb;\n`;
+  s += `    logic [N-1:0]   grant_fallback;\n`;
+  s += `    logic [N-1:0]   grant_final;\n\n`;
+
+  s += c(`    // Concatenate req with itself to handle wrap-around cleanly.\n`);
+  s += `    assign doubled    = {req, req};\n\n`;
+  s += c(`    // Right-shift so requester[ptr] aligns to bit[0].\n`);
+  s += `    assign shifted    = doubled >> ptr;\n`;
+  s += `    assign masked_req = shifted[N-1:0];\n\n`;
+  s += c(`    // Isolate the lowest-set-bit using the x & (-x) trick.\n`);
+  s += `    assign grant_pre  = masked_req & (-masked_req);\n\n`;
+  s += c(`    // Rotate the granted bit back to its original position.\n`);
+  s += `    assign grant_comb = (grant_pre << ptr) | (grant_pre >> (N - ptr));\n\n`;
+  s += c(`    // Fallback for the wrap case (no req at or above ptr).\n`);
+  s += `    assign grant_fallback = req & (-req);\n`;
+  s += `    assign grant_final    = (grant_pre != '0) ? grant_comb : grant_fallback;\n\n`;
+
+  s += c(`    // ---------- Sequential: register grant + advance ptr ----------\n`);
+  s += `    always_ff @(${sensList}) begin\n`;
+  if (rstType === 'async') {
+    s += `        if (${rstActive}) begin\n`;
+    s += `            grant <= '0;\n`;
+    s += `            ptr   <= '0;\n`;
+    s += `        end else begin\n`;
+  } else {
+    s += `        if (${rstActive}) begin\n`;
+    s += `            grant <= '0;\n`;
+    s += `            ptr   <= '0;\n`;
+    s += `        end else begin\n`;
+  }
+  s += `            grant <= grant_final;\n`;
+  s += `            for (int i = 0; i < N; i++) begin\n`;
+  s += `                if (grant_final[i]) begin\n`;
+  s += `                    ptr <= ($clog2(N))'((i + 1) % N);\n`;
+  s += `                end\n`;
+  s += `            end\n`;
+  s += `        end\n`;
+  s += `    end\n\n`;
+
+  if (withAssert) {
+    s += c(`    // =========================================================\n`);
+    s += c(`    //                    SVA ASSERTIONS\n`);
+    s += c(`    // =========================================================\n`);
+    if (!withComments) s += `    // SVA Assertions\n`;
+    s += `\n`;
+
+    s += c(`    // 1. Grant must be one-hot or zero (mutual exclusion).\n`);
+    s += `    property p_grant_onehot0;\n`;
+    s += `        @(posedge clk) disable iff (${rstActive})\n`;
+    s += `            $onehot0(grant);\n`;
+    s += `    endproperty\n`;
+    s += `    a_grant_onehot0 : assert property(p_grant_onehot0)\n`;
+    s += `        else $error("grant has multiple bits set: %b", grant);\n\n`;
+
+    s += c(`    // 2. No grant in the cycle following an idle req.\n`);
+    s += `    property p_no_req_no_grant;\n`;
+    s += `        @(posedge clk) disable iff (${rstActive})\n`;
+    s += `            (req == '0) |=> (grant == '0);\n`;
+    s += `    endproperty\n`;
+    s += `    a_no_req_no_grant : assert property(p_no_req_no_grant)\n`;
+    s += `        else $error("grant=%b without prior request", grant);\n\n`;
+
+    s += c(`    // 3. Granted requester must have actually been requesting.\n`);
+    s += `    property p_grant_was_requested;\n`;
+    s += `        @(posedge clk) disable iff (${rstActive})\n`;
+    s += `            (grant != '0) |-> ((grant & $past(req)) == grant);\n`;
+    s += `    endproperty\n`;
+    s += `    a_grant_was_requested : assert property(p_grant_was_requested)\n`;
+    s += `        else $error("grant=%b not in past req=%b", grant, $past(req));\n\n`;
+
+    s += c(`    // 4. Some grant must follow any active request (next-cycle liveness).\n`);
+    s += `    property p_request_eventually_granted;\n`;
+    s += `        @(posedge clk) disable iff (${rstActive})\n`;
+    s += `            (req != '0) |=> (grant != '0);\n`;
+    s += `    endproperty\n`;
+    s += `    a_request_eventually_granted : assert property(p_request_eventually_granted)\n`;
+    s += `        else $error("req asserted but no grant next cycle");\n\n`;
+  }
+
+  s += `endmodule\n`;
+  return s;
+}
+
+function generateTB(opts) {
+  const { N, moduleName, rstPol } = opts;
+  const rstSig = rstPol === 'low' ? 'rst_n' : 'rst';
+  const rstAssert = rstPol === 'low' ? `0` : `1`;
+  const rstDeassert = rstPol === 'low' ? `1` : `0`;
+
+  let s = '';
+  s += `\`timescale 1ns/1ps\n`;
+  s += `// =============================================================\n`;
+  s += `//  tb_${moduleName}.sv\n`;
+  s += `//  Self-checking testbench for the round-robin arbiter\n`;
+  s += `// =============================================================\n\n`;
+
+  s += `module tb_${moduleName}();\n\n`;
+  s += `    localparam int N = ${N};\n\n`;
+  s += `    logic           clk;\n`;
+  s += `    logic           ${rstSig};\n`;
+  s += `    logic [N-1:0]   req;\n`;
+  s += `    logic [N-1:0]   grant;\n\n`;
+  s += `    int errors = 0;\n`;
+  s += `    int tests  = 0;\n\n`;
+
+  s += `    ${moduleName} #(.N(N)) uut (\n`;
+  s += `        .clk(clk), .${rstSig}(${rstSig}), .req(req), .grant(grant)\n`;
+  s += `    );\n\n`;
+
+  s += `    // 100 MHz clock\n`;
+  s += `    initial begin\n`;
+  s += `        clk = 0;\n`;
+  s += `        forever #5 clk = ~clk;\n`;
+  s += `    end\n\n`;
+
+  s += `    task automatic init();\n`;
+  s += `        ${rstSig} = ${rstAssert};\n`;
+  s += `        req      = '0;\n`;
+  s += `        repeat (2) @(posedge clk);\n`;
+  s += `        @(negedge clk);\n`;
+  s += `        ${rstSig} = ${rstDeassert};\n`;
+  s += `    endtask\n\n`;
+
+  s += `    task automatic check(input [N-1:0] req_in,\n`;
+  s += `                         input [N-1:0] expected,\n`;
+  s += `                         input string  msg = "");\n`;
+  s += `        @(negedge clk);\n`;
+  s += `        req = req_in;\n`;
+  s += `        @(posedge clk);\n`;
+  s += `        #1;\n`;
+  s += `        tests++;\n`;
+  s += `        if (grant !== expected) begin\n`;
+  s += `            errors++;\n`;
+  s += `            $display("[FAIL] %s req=%b grant=%b expected=%b",\n`;
+  s += `                     msg, req_in, grant, expected);\n`;
+  s += `        end else begin\n`;
+  s += `            $display("[PASS] %s req=%b grant=%b", msg, req_in, grant);\n`;
+  s += `        end\n`;
+  s += `    endtask\n\n`;
+
+  s += `    initial begin\n`;
+  s += `        $dumpfile("wave.vcd");\n`;
+  s += `        $dumpvars(0, tb_${moduleName});\n\n`;
+  s += `        init();\n\n`;
+  s += `        // Single-requester sanity\n`;
+  s += `        check(${N}'b1, ${N}'b1, "single R0");\n\n`;
+  s += `        // All-requesters: should rotate\n`;
+  s += `        for (int k = 0; k < N; k++) begin\n`;
+  s += `            check({N{1'b1}}, (${N}'b1 << ((k + 1) % N)), $sformatf("all req, round %0d", k));\n`;
+  s += `        end\n\n`;
+  s += `        // Idle gap\n`;
+  s += `        check('0, '0, "idle");\n\n`;
+  s += `        // Random patterns\n`;
+  s += `        repeat (20) begin\n`;
+  s += `            @(negedge clk);\n`;
+  s += `            req = $urandom_range(0, (1 << N) - 1);\n`;
+  s += `            @(posedge clk);\n`;
+  s += `            #1;\n`;
+  s += `            tests++;\n`;
+  s += `            if (req != '0 && grant == '0)\n`;
+  s += `                begin errors++; $display("[FAIL] req=%b but no grant", req); end\n`;
+  s += `            else if ((grant & req) != grant && grant != '0)\n`;
+  s += `                begin errors++; $display("[FAIL] grant=%b not in req=%b", grant, req); end\n`;
+  s += `            else\n`;
+  s += `                $display("[PASS] random req=%b grant=%b", req, grant);\n`;
+  s += `        end\n\n`;
+  s += `        // Summary\n`;
+  s += `        $display("======================================");\n`;
+  s += `        $display(" %0d/%0d passed, %0d errors", tests-errors, tests, errors);\n`;
+  s += `        if (errors == 0) $display(" ALL TESTS PASSED");\n`;
+  s += `        else             $display(" TESTS FAILED");\n`;
+  s += `        $display("======================================");\n\n`;
+  s += `        #20 $finish;\n`;
+  s += `    end\n\n`;
+  s += `endmodule\n`;
+  return s;
+}
+
+function generateREADME(opts) {
+  const { N, moduleName, rstPol, rstType, withAssert } = opts;
+  let s = '';
+  s += `# ${moduleName}\n\n`;
+  s += `Auto-generated parameterizable round-robin arbiter in SystemVerilog.\n\n`;
+  s += `## Configuration\n\n`;
+  s += `| Parameter | Value |\n|---|---|\n`;
+  s += `| Number of requesters (N) | ${N} |\n`;
+  s += `| Reset polarity | active-${rstPol === 'low' ? 'low' : 'high'} |\n`;
+  s += `| Reset type | ${rstType} |\n`;
+  s += `| SVA assertions | ${withAssert ? 'yes' : 'no'} |\n\n`;
+  s += `## Files\n\n`;
+  s += `- \`${moduleName}.sv\` — synthesizable DUT\n`;
+  s += `- \`tb_${moduleName}.sv\` — self-checking testbench\n\n`;
+  s += `## Algorithm\n\n`;
+  s += `The arbiter uses the classic **doubled-vector + LSB-isolation** trick:\n\n`;
+  s += `\`\`\`\n`;
+  s += `1. doubled    = {req, req}\n`;
+  s += `2. shifted    = doubled >> ptr\n`;
+  s += `3. masked_req = shifted[N-1:0]\n`;
+  s += `4. grant_pre  = masked_req & (-masked_req)   // isolate LSB\n`;
+  s += `5. grant      = rotate_left(grant_pre, ptr)  // restore alignment\n`;
+  s += `6. fallback   = req & (-req)                 // wrap-around case\n`;
+  s += `\`\`\`\n\n`;
+  s += `After every grant the pointer advances to \`(winner + 1) % N\`, ensuring fair rotation.\n\n`;
+  s += `## Simulation (Synopsys VCS)\n\n`;
+  s += `\`\`\`bash\n`;
+  s += `vcs -sverilog +assert -kdb -debug_access+all \\\n`;
+  s += `    ${moduleName}.sv tb_${moduleName}.sv -o simv\n`;
+  s += `./simv\n`;
+  s += `\`\`\`\n\n`;
+  s += `## Block Diagram\n\n`;
+  s += `\`\`\`\n`;
+  s += `        req[${N - 1}:0] ──►┌───────────────────┐\n`;
+  s += `                       │  Mask + Rotate    │──► grant[${N - 1}:0]\n`;
+  s += `        ptr ──────────►│  Priority Encoder │\n`;
+  s += `                       └────────┬──────────┘\n`;
+  s += `                                ▼\n`;
+  s += `                        ptr ← (winner+1) % N\n`;
+  s += `\`\`\`\n`;
+  return s;
+}
+
+// ============================================================
+//                    BLOCK DIAGRAM SVG
+// ============================================================
+function drawDiagram(N) {
+  const svg = document.getElementById('block-diagram');
+  const W = 700, H = 240;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  const ink = '#d8e6e0';
+  const accent = '#5dffb1';
+  const dim = '#7a8c87';
+  const line = '#233038';
+
+  let inner = '';
+
+  // Defs: arrow marker
+  inner += `<defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="${accent}"/>
+    </marker>
+  </defs>`;
+
+  // Central block
+  const bx = 240, by = 60, bw = 220, bh = 120;
+  inner += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="none" stroke="${accent}" stroke-width="1.5"/>`;
+  // Corner brackets
+  const bk = 10;
+  inner += `<path d="M${bx} ${by + bk} L${bx} ${by} L${bx + bk} ${by}" fill="none" stroke="${accent}" stroke-width="2"/>`;
+  inner += `<path d="M${bx + bw - bk} ${by} L${bx + bw} ${by} L${bx + bw} ${by + bk}" fill="none" stroke="${accent}" stroke-width="2"/>`;
+  inner += `<path d="M${bx} ${by + bh - bk} L${bx} ${by + bh} L${bx + bk} ${by + bh}" fill="none" stroke="${accent}" stroke-width="2"/>`;
+  inner += `<path d="M${bx + bw - bk} ${by + bh} L${bx + bw} ${by + bh} L${bx + bw} ${by + bh - bk}" fill="none" stroke="${accent}" stroke-width="2"/>`;
+
+  // Block labels
+  inner += `<text x="${bx + bw / 2}" y="${by + 30}" text-anchor="middle" fill="${ink}" font-family="JetBrains Mono" font-size="13" font-weight="700">ROUND ROBIN</text>`;
+  inner += `<text x="${bx + bw / 2}" y="${by + 50}" text-anchor="middle" fill="${ink}" font-family="JetBrains Mono" font-size="13" font-weight="700">ARBITER</text>`;
+  inner += `<text x="${bx + bw / 2}" y="${by + 78}" text-anchor="middle" fill="${dim}" font-family="JetBrains Mono" font-size="10" letter-spacing="2">N = ${N}</text>`;
+  inner += `<text x="${bx + bw / 2}" y="${by + 100}" text-anchor="middle" fill="${accent}" font-family="JetBrains Mono" font-size="9" letter-spacing="2">[ FAIR · ROTATING ]</text>`;
+
+  // Left inputs (req[N-1:0])
+  inner += `<line x1="80" y1="100" x2="${bx}" y2="100" stroke="${accent}" stroke-width="1" marker-end="url(#arr)"/>`;
+  inner += `<text x="80" y="92" fill="${ink}" font-family="JetBrains Mono" font-size="11">req[${N - 1}:0]</text>`;
+  inner += `<text x="${bx - 36}" y="115" fill="${dim}" font-family="JetBrains Mono" font-size="9">/${N}</text>`;
+  inner += `<line x1="${bx - 30}" y1="105" x2="${bx - 18}" y2="95" stroke="${dim}" stroke-width="1"/>`;
+
+  // clk + rst inputs
+  inner += `<line x1="80" y1="150" x2="${bx}" y2="150" stroke="${dim}" stroke-width="1" marker-end="url(#arr)"/>`;
+  inner += `<text x="80" y="142" fill="${dim}" font-family="JetBrains Mono" font-size="11">clk</text>`;
+
+  inner += `<line x1="80" y1="170" x2="${bx}" y2="170" stroke="${dim}" stroke-width="1" marker-end="url(#arr)"/>`;
+  inner += `<text x="80" y="162" fill="${dim}" font-family="JetBrains Mono" font-size="11">rst_n</text>`;
+
+  // Right output
+  inner += `<line x1="${bx + bw}" y1="120" x2="${W - 80}" y2="120" stroke="${accent}" stroke-width="1" marker-end="url(#arr)"/>`;
+  inner += `<text x="${W - 80}" y="112" fill="${ink}" font-family="JetBrains Mono" font-size="11">grant[${N - 1}:0]</text>`;
+  inner += `<text x="${bx + bw + 6}" y="135" fill="${dim}" font-family="JetBrains Mono" font-size="9">/${N}</text>`;
+  inner += `<line x1="${bx + bw + 12}" y1="125" x2="${bx + bw + 24}" y2="115" stroke="${dim}" stroke-width="1"/>`;
+
+  // Decoration ticks (engineering blueprint flair)
+  for (let i = 0; i < 8; i++) {
+    inner += `<line x1="${30 + i * 4}" y1="20" x2="${30 + i * 4}" y2="26" stroke="${line}" stroke-width="1"/>`;
+  }
+  inner += `<text x="30" y="16" fill="${dim}" font-family="JetBrains Mono" font-size="8" letter-spacing="2">FIG.01 / BLOCK DIAGRAM</text>`;
+
+  // Bottom annotation
+  inner += `<text x="${W - 30}" y="${H - 12}" text-anchor="end" fill="${dim}" font-family="JetBrains Mono" font-size="8" letter-spacing="2">REV 1.0 · IEEE 1800-2017</text>`;
+
+  svg.innerHTML = inner;
+}
+
+// ============================================================
+//                    UI WIRING
+// ============================================================
+const els = {
+  nSlider: document.getElementById('n-slider'),
+  nDisplay: document.getElementById('n-display'),
+  moduleName: document.getElementById('module-name'),
+  optAssert: document.getElementById('opt-assert'),
+  optTb: document.getElementById('opt-tb'),
+  optComments: document.getElementById('opt-comments'),
+  codeDut: document.getElementById('code-dut'),
+  codeTb: document.getElementById('code-tb'),
+  codeReadme: document.getElementById('code-readme'),
+  filename: document.getElementById('filename'),
+  bytecount: document.getElementById('bytecount'),
+  lineCount: document.getElementById('line-count'),
+  copyBtn: document.getElementById('copy-btn'),
+  dlBtn: document.getElementById('dl-btn'),
+  dlAllBtn: document.getElementById('dl-all-btn'),
+  tabs: document.querySelectorAll('.tab'),
+  panes: document.querySelectorAll('.code-pane'),
+  tabTb: document.getElementById('tab-tb'),
+};
+
+function getOpts() {
+  return {
+    N: parseInt(els.nSlider.value, 10),
+    moduleName: els.moduleName.value.trim() || 'round_robin_arbiter',
+    rstPol: document.querySelector('input[name="rst-pol"]:checked').value,
+    rstType: document.querySelector('input[name="rst-type"]:checked').value,
+    withAssert: els.optAssert.checked,
+    withTb: els.optTb.checked,
+    withComments: els.optComments.checked,
+  };
+}
+
+function regenerate() {
+  const opts = getOpts();
+  const dut = generateDUT(opts);
+  const tb  = generateTB(opts);
+  const md  = generateREADME(opts);
+
+  els.codeDut.textContent = dut;
+  els.codeTb.textContent = tb;
+  els.codeReadme.textContent = md;
+
+  Prism.highlightElement(els.codeDut);
+  Prism.highlightElement(els.codeTb);
+  Prism.highlightElement(els.codeReadme);
+
+  els.nDisplay.textContent = String(opts.N).padStart(2, '0');
+  drawDiagram(opts.N);
+
+  // tab visibility
+  els.tabTb.style.display = opts.withTb ? '' : 'none';
+  if (!opts.withTb && document.querySelector('.tab.active').dataset.tab === 'tb') {
+    switchTab('dut');
+  }
+
+  updateActiveFileMeta();
+}
+
+function activeTab() {
+  return document.querySelector('.tab.active').dataset.tab;
+}
+
+function activeContent() {
+  const t = activeTab();
+  if (t === 'dut') return els.codeDut.textContent;
+  if (t === 'tb')  return els.codeTb.textContent;
+  return els.codeReadme.textContent;
+}
+
+function activeFilename() {
+  const opts = getOpts();
+  const t = activeTab();
+  if (t === 'dut') return `${opts.moduleName}.sv`;
+  if (t === 'tb')  return `tb_${opts.moduleName}.sv`;
+  return `README.md`;
+}
+
+function updateActiveFileMeta() {
+  const content = activeContent();
+  const fn = activeFilename();
+  const bytes = new Blob([content]).size;
+  const lines = content.split('\n').length;
+  els.filename.textContent = fn;
+  els.bytecount.textContent = `${bytes} B`;
+  els.lineCount.textContent = `${lines} LINES`;
+}
+
+function switchTab(name) {
+  els.tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  els.panes.forEach(p => p.classList.toggle('active', p.dataset.pane === name));
+  updateActiveFileMeta();
+}
+
+els.tabs.forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+
+// Inputs
+els.nSlider.addEventListener('input', regenerate);
+els.moduleName.addEventListener('input', regenerate);
+els.optAssert.addEventListener('change', regenerate);
+els.optTb.addEventListener('change', regenerate);
+els.optComments.addEventListener('change', regenerate);
+document.querySelectorAll('input[name="rst-pol"]').forEach(r => r.addEventListener('change', regenerate));
+document.querySelectorAll('input[name="rst-type"]').forEach(r => r.addEventListener('change', regenerate));
+
+// Copy
+els.copyBtn.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(activeContent());
+    const orig = els.copyBtn.textContent;
+    els.copyBtn.innerHTML = '<span class="copied">✓ Copied</span>';
+    setTimeout(() => els.copyBtn.textContent = orig, 1400);
+  } catch(e) {
+    els.copyBtn.textContent = 'failed';
+  }
+});
+
+// Download single
+function download(filename, content) {
+  const blob = new Blob([content], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+els.dlBtn.addEventListener('click', () => {
+  download(activeFilename(), activeContent());
+});
+
+// Download all (as a simple bundle: each file separately, sequentially)
+els.dlAllBtn.addEventListener('click', () => {
+  const opts = getOpts();
+  download(`${opts.moduleName}.sv`, els.codeDut.textContent);
+  if (opts.withTb) {
+    setTimeout(() => download(`tb_${opts.moduleName}.sv`, els.codeTb.textContent), 200);
+  }
+  setTimeout(() => download(`README.md`, els.codeReadme.textContent), 400);
+});
+
+// Initial render
+regenerate();
+</script>
+</body>
+</html>
